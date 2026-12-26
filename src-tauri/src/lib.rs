@@ -51,6 +51,7 @@ struct Config {
     ui_font_size: f64,
     terminal_font_family: String,
     terminal_font_size: f64,
+    sidebar_width: f64,
 }
 
 impl Default for Config {
@@ -66,6 +67,7 @@ impl Default for Config {
             ui_font_size: 13.0,
             terminal_font_family: "JetBrains Mono, Fira Code, DejaVu Sans Mono, monospace".into(),
             terminal_font_size: 13.0,
+            sidebar_width: 300.0,
         }
     }
 }
