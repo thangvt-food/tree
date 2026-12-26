@@ -1,0 +1,43 @@
+# Tree
+
+Công cụ workspace nhẹ: cây thư mục + terminal tích hợp + preview file/ảnh, viết bằng Tauri v2 (Rust) + React + xterm.js.
+
+## Tính năng (MVP)
+
+- Cây thư mục: mở rộng/thu gọn, click file để preview.
+- Chuột phải trên file/thư mục: **Copy path**, **Đổi tên**, **Mở terminal tại đây** / **Preview**.
+- Preview ảnh (png, jpg, gif, webp, svg, bmp, ico, avif) và file text (tối đa 256KB).
+- Nhiều tab terminal trong app:
+  - Chuột phải: có selection thì copy, không có thì paste.
+  - `Ctrl+Shift+C` / `Ctrl+Shift+V`: copy / paste.
+- Nút **+ Terminal** trên thanh tiêu đề; nút **Copy path** copy đường dẫn thư mục gốc.
+
+## Build
+
+Build local cần: Rust, Node 20+, và các gói Linux (Ubuntu/Debian):
+
+```sh
+sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+  librsvg2-dev libxdo-dev libssl-dev patchelf build-essential
+npm install
+npm run tauri dev        # chạy thử
+npm run tauri build -- --no-bundle
+```
+
+## CI (GitHub Actions)
+
+Mỗi lần push lên `main` hoặc tag `v*`, workflow `.github/workflows/build.yml` sẽ:
+
+1. Cài dependencies và build bản release Linux (`--no-bundle`).
+2. Upload `tree-linux-x86_64.tar.gz` vào **Actions artifact**.
+3. Nếu là tag `v*` thì đính kèm file vào **GitHub Release**.
+
+Tải binary:
+
+```sh
+gh run download -n tree-linux-x86_64
+tar -xzf tree-linux-x86_64.tar.gz
+./tree
+```
+
+Bản chạy cần cài runtime của webview: `webkit2gtk-4.1` (trên CachyOS/Arch: `webkit2gtk-4.1`).

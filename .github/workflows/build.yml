@@ -1,0 +1,66 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf \
+            build-essential \
+            curl \
+            wget \
+            file
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        run: npm run tauri build -- --no-bundle
+
+      - name: Package
+        run: |
+          mkdir -p dist-bin
+          cp src-tauri/target/release/tree dist-bin/tree
+          tar -czf tree-linux-x86_64.tar.gz -C dist-bin tree
+          ls -lh tree-linux-x86_64.tar.gz dist-bin/tree
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tree-linux-x86_64
+          path: tree-linux-x86_64.tar.gz
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: tree-linux-x86_64.tar.gz
