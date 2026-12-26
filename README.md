@@ -4,7 +4,8 @@ Công cụ workspace nhẹ: cây thư mục + terminal tích hợp + preview fil
 
 ## Tính năng (MVP)
 
-- Nhiều workspace (nhiều thư mục) cùng lúc: thanh tab phía trên sidebar, nút `+` để chọn thư mục, `×` để đóng; danh sách workspace được lưu lại giữa các lần mở app.
+- Nhiều workspace (nhiều thư mục) cùng lúc: thanh tab trên topbar, nút `+` để chọn thư mục, `×` để đóng.
+- Config được lưu tại `~/.config/tree/config.json` (hoặc `$XDG_CONFIG_HOME/tree/config.json`): danh sách workspace, workspace đang active, danh sách terminal (cwd) và terminal active; mở lại app sẽ khôi phục đúng các tab terminal.
 - Cây thư mục: mở rộng/thu gọn, click file để preview.
 - Chuột phải trên file/thư mục: **Copy path**, **Đổi tên**, **Tạo file mới** (thư mục), **Mở terminal tại đây** / **Preview**; nút **+ File** ở đầu cây để tạo file nhanh trong thư mục gốc.
 - Preview ảnh (png, jpg, gif, webp, svg, bmp, ico, avif) và file text (tối đa 256KB).

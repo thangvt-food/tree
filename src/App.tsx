@@ -16,23 +16,17 @@ interface Workspace {
   name: string;
 }
 
-const WS_KEY = "tree.workspaces";
-const WS_ACTIVE_KEY = "tree.activeWorkspace";
+interface ConfigData {
+  workspaces: string[];
+  activeWorkspace: string | null;
+  terminals: string[];
+  activeTerminal: number;
+}
 
 function baseName(p: string): string {
   const clean = p.replace(/\/+$/, "");
   const parts = clean.split("/");
   return parts[parts.length - 1] || p;
-}
-
-function loadWorkspacePaths(): string[] {
-  try {
-    const raw = localStorage.getItem(WS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
 }
 
 export default function App() {
@@ -45,6 +39,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const nextId = useRef(1);
   const toastTimer = useRef<number | null>(null);
+  const loadedRef = useRef(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -53,30 +48,55 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    invoke<string>("home_dir")
-      .then((home) => {
-        const saved = loadWorkspacePaths();
+    Promise.all([invoke<string>("home_dir"), invoke<ConfigData>("load_config")])
+      .then(([home, cfg]) => {
+        const saved = (cfg.workspaces ?? []).filter((p) => typeof p === "string" && p.length > 0);
         const paths = saved.length > 0 ? saved : [home];
         const list: Workspace[] = paths.map((p) => ({ path: p, name: baseName(p) }));
-        const savedActive = localStorage.getItem(WS_ACTIVE_KEY);
-        const active = list.find((w) => w.path === savedActive) ?? list[0];
+        const active = list.find((w) => w.path === cfg.activeWorkspace) ?? list[0];
+
+        const savedTerminals = (cfg.terminals ?? []).filter((c) => typeof c === "string");
+        const cwds = savedTerminals.length > 0 ? savedTerminals : [active.path];
+        const termList: TerminalInfo[] = cwds.map((cwd, i) => ({ id: i + 1, cwd }));
+        const idx = Math.max(0, Math.min(cfg.activeTerminal ?? 0, termList.length - 1));
+
         setWorkspaces(list);
         setActiveRoot(active.path);
-        const id = nextId.current++;
-        setTerminals([{ id, cwd: active.path }]);
-        setActiveId(id);
+        setTerminals(termList);
+        setActiveId(termList[idx].id);
+        nextId.current = termList.length + 1;
+        loadedRef.current = true;
       })
-      .catch((err) => showToast(`Lỗi: ${err}`));
+      .catch((err) => {
+        showToast(`Lỗi tải config: ${err}`);
+        invoke<string>("home_dir")
+          .then((home) => {
+            const list: Workspace[] = [{ path: home, name: baseName(home) }];
+            setWorkspaces(list);
+            setActiveRoot(home);
+            setTerminals([{ id: 1, cwd: home }]);
+            setActiveId(1);
+            nextId.current = 2;
+            loadedRef.current = true;
+          })
+          .catch(() => {});
+      });
   }, [showToast]);
 
   useEffect(() => {
-    if (workspaces.length === 0 && !activeRoot) return;
-    localStorage.setItem(WS_KEY, JSON.stringify(workspaces.map((w) => w.path)));
-  }, [workspaces, activeRoot]);
-
-  useEffect(() => {
-    if (activeRoot) localStorage.setItem(WS_ACTIVE_KEY, activeRoot);
-  }, [activeRoot]);
+    if (!loadedRef.current) return;
+    const timer = window.setTimeout(() => {
+      const activeIdx = terminals.findIndex((t) => t.id === activeId);
+      const data: ConfigData = {
+        workspaces: workspaces.map((w) => w.path),
+        activeWorkspace: activeRoot || null,
+        terminals: terminals.map((t) => t.cwd),
+        activeTerminal: activeIdx < 0 ? 0 : activeIdx,
+      };
+      invoke("save_config", { config: data }).catch((err) => showToast(`Lỗi lưu config: ${err}`));
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [workspaces, activeRoot, terminals, activeId, showToast]);
 
   const newTerminal = useCallback(
     (cwd?: string) => {
@@ -134,9 +154,33 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">Tree</div>
-        <div className="root-path" title={activeRoot}>
-          {activeRoot || "Chưa mở workspace nào"}
+
+        <div className="ws-tabs">
+          {workspaces.map((w) => (
+            <div
+              key={w.path}
+              className={"ws-tab" + (w.path === activeRoot ? " active" : "")}
+              title={w.path}
+              onClick={() => setActiveRoot(w.path)}
+            >
+              <span className="ws-name">{w.name}</span>
+              <button
+                className="ws-close"
+                title="Đóng workspace"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeWorkspace(w.path);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button className="ws-add" title="Thêm workspace" onClick={addWorkspace}>
+            +
+          </button>
         </div>
+
         <button onClick={copyRoot} disabled={!activeRoot}>
           Copy path
         </button>
@@ -150,34 +194,6 @@ export default function App() {
 
       <div className="body">
         <aside className="sidebar">
-          <div className="ws-bar">
-            <div className="ws-tabs">
-              {workspaces.map((w) => (
-                <div
-                  key={w.path}
-                  className={"ws-tab" + (w.path === activeRoot ? " active" : "")}
-                  title={w.path}
-                  onClick={() => setActiveRoot(w.path)}
-                >
-                  <span className="ws-name">{w.name}</span>
-                  <button
-                    className="ws-close"
-                    title="Đóng workspace"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeWorkspace(w.path);
-                    }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button className="ws-add" title="Thêm workspace" onClick={addWorkspace}>
-              +
-            </button>
-          </div>
-
           {activeRoot ? (
             <FileTree
               key={activeRoot}

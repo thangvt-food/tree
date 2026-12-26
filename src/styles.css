@@ -63,16 +63,7 @@ button.primary:hover {
   letter-spacing: 0.4px;
   color: #93c5fd;
   font-size: 14px;
-}
-
-.root-path {
-  flex: 1;
-  min-width: 0;
-  color: #9ca3af;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .body {
@@ -91,13 +82,9 @@ button.primary:hover {
   padding-bottom: 12px;
 }
 
-.ws-bar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 6px;
-  border-bottom: 1px solid #1a1f2b;
-  background: #0c0f15;
+.topbar button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 .ws-tabs {

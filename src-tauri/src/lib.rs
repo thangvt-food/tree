@@ -1,10 +1,10 @@
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use portable_pty::ChildKiller;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -36,6 +36,48 @@ struct EntryInfo {
     path: String,
     is_dir: bool,
     is_symlink: bool,
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+struct Config {
+    workspaces: Vec<String>,
+    active_workspace: Option<String>,
+    terminals: Vec<String>,
+    active_terminal: usize,
+}
+
+fn config_file() -> Result<PathBuf, String> {
+    let base = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var("HOME")
+                .ok()
+                .map(|h| PathBuf::from(h).join(".config"))
+        })
+        .ok_or_else(|| "Không xác định được thư mục config".to_string())?;
+    Ok(base.join("tree").join("config.json"))
+}
+
+#[tauri::command]
+fn load_config() -> Result<Config, String> {
+    let path = config_file()?;
+    match fs::read_to_string(&path) {
+        Ok(text) => Ok(serde_json::from_str(&text).unwrap_or_default()),
+        Err(_) => Ok(Config::default()),
+    }
+}
+
+#[tauri::command]
+fn save_config(config: Config) -> Result<(), String> {
+    let path = config_file()?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let text = serde_json::to_string_pretty(&config).map_err(|e| e.to_string())?;
+    fs::write(&path, text).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -147,7 +189,7 @@ fn start_terminal(
         .unwrap_or_else(|| "/bin/bash".to_string());
     let mut cmd = CommandBuilder::new(shell_path);
     if let Some(dir) = cwd {
-        if !dir.is_empty() {
+        if !dir.is_empty() && Path::new(&dir).is_dir() {
             cmd.cwd(dir);
         }
     }
@@ -240,6 +282,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            load_config,
+            save_config,
             home_dir,
             list_dir,
             rename_entry,
