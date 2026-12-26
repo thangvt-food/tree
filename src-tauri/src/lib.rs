@@ -1,4 +1,5 @@
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use portable_pty::ChildKiller;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::fs;
