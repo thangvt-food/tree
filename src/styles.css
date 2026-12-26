@@ -91,14 +91,118 @@ button.primary:hover {
   padding-bottom: 12px;
 }
 
+.ws-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-bottom: 1px solid #1a1f2b;
+  background: #0c0f15;
+}
+
+.ws-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ws-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ws-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 8px;
+  border-radius: 6px;
+  background: #151a24;
+  color: #9ca3af;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 170px;
+  border: 1px solid transparent;
+}
+
+.ws-tab:hover {
+  background: #1b2130;
+}
+
+.ws-tab.active {
+  background: #1f2937;
+  color: #e5e7eb;
+  border-color: #2f3b4f;
+}
+
+.ws-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ws-close {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.ws-close:hover {
+  color: #f87171;
+  background: none;
+}
+
+.ws-add {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  flex-shrink: 0;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.sidebar-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 12px;
+  color: #6b7280;
+  font-size: 12px;
+}
+
 .tree-root {
-  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 6px 10px;
   font-size: 11px;
   color: #6b7280;
   border-bottom: 1px solid #1a1f2b;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.tree-root-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tree-root-btn {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  font-size: 11px;
 }
 
 .node-row {

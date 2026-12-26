@@ -92,6 +92,23 @@ fn rename_entry(path: String, new_name: String) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn create_file(dir: String, name: String) -> Result<String, String> {
+    if name.is_empty() || name == "." || name == ".." || name.contains('/') || name.contains('\\') {
+        return Err("Tên không hợp lệ".into());
+    }
+    let target = Path::new(&dir).join(&name);
+    if target.exists() {
+        return Err(format!("Đã tồn tại: {}", target.display()));
+    }
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&target)
+        .map_err(|e| e.to_string())?;
+    Ok(target.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
     const MAX_BYTES: u64 = 256 * 1024;
     let file = fs::File::open(&path).map_err(|e| format!("{path}: {e}"))?;
@@ -214,6 +231,7 @@ fn kill_terminal(id: u32, state: State<'_, AppState>) -> Result<(), String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
@@ -225,6 +243,7 @@ pub fn run() {
             home_dir,
             list_dir,
             rename_entry,
+            create_file,
             read_text_file,
             start_terminal,
             write_terminal,

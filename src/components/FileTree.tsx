@@ -24,6 +24,11 @@ interface MenuState {
   entry: EntryInfo;
 }
 
+interface PromptState {
+  mode: "rename" | "create";
+  target: EntryInfo;
+}
+
 interface ListProps {
   version: number;
   onOpenFile: (path: string) => void;
@@ -180,9 +185,16 @@ export default function FileTree({
   onToast,
 }: Props) {
   const [menu, setMenu] = useState<MenuState | null>(null);
-  const [renaming, setRenaming] = useState<EntryInfo | null>(null);
-  const [newName, setNewName] = useState("");
+  const [prompt, setPrompt] = useState<PromptState | null>(null);
+  const [name, setName] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const rootEntry: EntryInfo = {
+    name: root.replace(/\/+$/, "").split("/").pop() || root,
+    path: root,
+    is_dir: true,
+    is_symlink: false,
+  };
 
   useEffect(() => {
     if (!menu) return;
@@ -196,11 +208,11 @@ export default function FileTree({
   }, [menu]);
 
   useEffect(() => {
-    if (renaming) {
+    if (prompt) {
       inputRef.current?.focus();
       inputRef.current?.select();
     }
-  }, [renaming]);
+  }, [prompt]);
 
   const copyPath = async (p: string) => {
     try {
@@ -212,21 +224,35 @@ export default function FileTree({
   };
 
   const startRename = (entry: EntryInfo) => {
-    setNewName(entry.name);
-    setRenaming(entry);
+    setName(entry.name);
+    setPrompt({ mode: "rename", target: entry });
     setMenu(null);
   };
 
-  const submitRename = async () => {
-    if (!renaming) return;
-    const target = renaming;
-    const name = newName.trim();
-    setRenaming(null);
-    if (!name || name === target.name) return;
+  const startCreate = (dir: EntryInfo) => {
+    setName("");
+    setPrompt({ mode: "create", target: dir });
+    setMenu(null);
+  };
+
+  const submitPrompt = async () => {
+    if (!prompt) return;
+    const { mode, target } = prompt;
+    const value = name.trim();
+    setPrompt(null);
+    if (!value) return;
     try {
-      const result = await invoke<string>("rename_entry", { path: target.path, newName: name });
-      onToast(`Đã đổi tên: ${result}`);
-      onRefresh();
+      if (mode === "rename") {
+        if (value === target.name) return;
+        const result = await invoke<string>("rename_entry", { path: target.path, newName: value });
+        onToast(`Đã đổi tên: ${result}`);
+        onRefresh();
+      } else {
+        const created = await invoke<string>("create_file", { dir: target.path, name: value });
+        onToast(`Đã tạo: ${created}`);
+        onRefresh();
+        onOpenFile(created);
+      }
     } catch (err) {
       onToast(`Lỗi: ${err}`);
     }
@@ -240,8 +266,26 @@ export default function FileTree({
 
   return (
     <div className="tree">
-      <div className="tree-root" title={root}>
-        {root}
+      <div
+        className="tree-root"
+        title={root}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setMenu({ x: e.clientX, y: e.clientY, entry: rootEntry });
+        }}
+      >
+        <span className="tree-root-path">{root}</span>
+        <button
+          className="tree-root-btn"
+          title="Tạo file mới trong thư mục gốc"
+          onClick={(e) => {
+            e.stopPropagation();
+            startCreate(rootEntry);
+          }}
+        >
+          + File
+        </button>
       </div>
 
       <DirList
@@ -267,7 +311,12 @@ export default function FileTree({
           >
             Copy path
           </button>
-          <button onClick={() => startRename(menu.entry)}>Đổi tên</button>
+          {menu.entry.path !== root && (
+            <button onClick={() => startRename(menu.entry)}>Đổi tên</button>
+          )}
+          {menu.entry.is_dir && (
+            <button onClick={() => startCreate(menu.entry)}>Tạo file mới</button>
+          )}
           {menu.entry.is_dir ? (
             <button
               onClick={() => {
@@ -290,26 +339,29 @@ export default function FileTree({
         </div>
       )}
 
-      {renaming && (
-        <div className="modal-backdrop" onClick={() => setRenaming(null)}>
+      {prompt && (
+        <div className="modal-backdrop" onClick={() => setPrompt(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-title">Đổi tên</div>
-            <div className="modal-sub" title={renaming.path}>
-              {renaming.path}
+            <div className="modal-title">
+              {prompt.mode === "rename" ? "Đổi tên" : "Tạo file mới"}
+            </div>
+            <div className="modal-sub" title={prompt.target.path}>
+              {prompt.target.path}
             </div>
             <input
               ref={inputRef}
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
+              value={name}
+              placeholder={prompt.mode === "create" ? "tên file, ví dụ notes.md" : ""}
+              onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") submitRename();
-                if (e.key === "Escape") setRenaming(null);
+                if (e.key === "Enter") submitPrompt();
+                if (e.key === "Escape") setPrompt(null);
               }}
             />
             <div className="modal-actions">
-              <button onClick={() => setRenaming(null)}>Huỷ</button>
-              <button className="primary" onClick={submitRename}>
-                Đổi tên
+              <button onClick={() => setPrompt(null)}>Huỷ</button>
+              <button className="primary" onClick={submitPrompt}>
+                {prompt.mode === "rename" ? "Đổi tên" : "Tạo file"}
               </button>
             </div>
           </div>

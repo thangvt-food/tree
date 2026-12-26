@@ -4,8 +4,9 @@ Công cụ workspace nhẹ: cây thư mục + terminal tích hợp + preview fil
 
 ## Tính năng (MVP)
 
+- Nhiều workspace (nhiều thư mục) cùng lúc: thanh tab phía trên sidebar, nút `+` để chọn thư mục, `×` để đóng; danh sách workspace được lưu lại giữa các lần mở app.
 - Cây thư mục: mở rộng/thu gọn, click file để preview.
-- Chuột phải trên file/thư mục: **Copy path**, **Đổi tên**, **Mở terminal tại đây** / **Preview**.
+- Chuột phải trên file/thư mục: **Copy path**, **Đổi tên**, **Tạo file mới** (thư mục), **Mở terminal tại đây** / **Preview**; nút **+ File** ở đầu cây để tạo file nhanh trong thư mục gốc.
 - Preview ảnh (png, jpg, gif, webp, svg, bmp, ico, avif) và file text (tối đa 256KB).
 - Nhiều tab terminal trong app:
   - Chuột phải: có selection thì copy, không có thì paste.
