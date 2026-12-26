@@ -15,8 +15,8 @@
         "title": "Tree",
         "width": 1280,
         "height": 820,
-        "minWidth": 760,
-        "minHeight": 480
+        "minWidth": 520,
+        "minHeight": 360
       }
     ],
     "security": {
