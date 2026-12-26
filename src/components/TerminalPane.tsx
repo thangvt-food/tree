@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { memo, useEffect, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
@@ -27,7 +27,7 @@ interface ExitPayload {
   id: number;
 }
 
-export default function TerminalPane({ id, cwd, active, settings }: Props) {
+function TerminalPane({ id, cwd, active, settings }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const termRef = useRef<Terminal | null>(null);
@@ -106,19 +106,24 @@ export default function TerminalPane({ id, cwd, active, settings }: Props) {
       else unlistens.push(...fns);
     });
 
+    let fitTimer: number | undefined;
     const ro = new ResizeObserver(() => {
-      if (activeRef.current) {
+      if (!activeRef.current) return;
+      if (fitTimer !== undefined) window.clearTimeout(fitTimer);
+      fitTimer = window.setTimeout(() => {
+        fitTimer = undefined;
         try {
           fit.fit();
         } catch {
           /* ignore */
         }
-      }
+      }, 60);
     });
     ro.observe(el);
 
     return () => {
       disposed = true;
+      if (fitTimer !== undefined) window.clearTimeout(fitTimer);
       ro.disconnect();
       unlistens.forEach((f) => f());
       term.dispose();
@@ -179,3 +184,5 @@ export default function TerminalPane({ id, cwd, active, settings }: Props) {
     />
   );
 }
+
+export default memo(TerminalPane);

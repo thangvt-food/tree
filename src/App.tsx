@@ -67,6 +67,7 @@ export default function App() {
   const nextId = useRef(1);
   const toastTimer = useRef<number | null>(null);
   const loadedRef = useRef(false);
+  const sidebarRef = useRef<HTMLElement>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -228,13 +229,17 @@ export default function App() {
     e.preventDefault();
     const startX = e.clientX;
     const startW = sidebarWidth;
+    let lastW = startW;
+    const sidebarEl = sidebarRef.current;
     const onMove = (ev: MouseEvent) => {
-      setSidebarWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(startW + ev.clientX - startX))));
+      lastW = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(startW + ev.clientX - startX)));
+      if (sidebarEl) sidebarEl.style.width = `${lastW}px`;
     };
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
       document.body.style.cursor = "";
+      setSidebarWidth(lastW);
     };
     document.body.style.cursor = "col-resize";
     window.addEventListener("mousemove", onMove);
@@ -287,7 +292,7 @@ export default function App() {
       </header>
 
       <div className="body">
-        <aside className="sidebar" style={{ width: sidebarWidth }}>
+        <aside className="sidebar" ref={sidebarRef} style={{ width: sidebarWidth }}>
           {activeRoot ? (
             <FileTree
               key={activeRoot}
