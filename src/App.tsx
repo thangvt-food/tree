@@ -5,6 +5,13 @@ import { open } from "@tauri-apps/plugin-dialog";
 import FileTree from "./components/FileTree";
 import PreviewPane from "./components/PreviewPane";
 import TerminalPane from "./components/TerminalPane";
+import SettingsDialog from "./components/SettingsDialog";
+import {
+  applySettings,
+  DEFAULT_SETTINGS,
+  normalizeSettings,
+  type Settings,
+} from "./settings";
 
 export interface TerminalInfo {
   id: number;
@@ -21,6 +28,12 @@ interface ConfigData {
   activeWorkspace: string | null;
   terminals: string[];
   activeTerminal: number;
+  theme?: string;
+  accent?: string;
+  uiFontFamily?: string;
+  uiFontSize?: number;
+  terminalFontFamily?: string;
+  terminalFontSize?: number;
 }
 
 function baseName(p: string): string {
@@ -36,6 +49,8 @@ export default function App() {
   const [terminals, setTerminals] = useState<TerminalInfo[]>([]);
   const [activeId, setActiveId] = useState<number>(0);
   const [treeVersion, setTreeVersion] = useState(0);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const nextId = useRef(1);
   const toastTimer = useRef<number | null>(null);
@@ -64,6 +79,7 @@ export default function App() {
         setActiveRoot(active.path);
         setTerminals(termList);
         setActiveId(termList[idx].id);
+        setSettings(normalizeSettings(cfg));
         nextId.current = termList.length + 1;
         loadedRef.current = true;
       })
@@ -84,6 +100,23 @@ export default function App() {
   }, [showToast]);
 
   useEffect(() => {
+    applySettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
+    const reloadSettings = () => {
+      invoke<ConfigData>("load_config")
+        .then((cfg) => {
+          const next = normalizeSettings(cfg);
+          setSettings((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("focus", reloadSettings);
+    return () => window.removeEventListener("focus", reloadSettings);
+  }, []);
+
+  useEffect(() => {
     if (!loadedRef.current) return;
     const timer = window.setTimeout(() => {
       const activeIdx = terminals.findIndex((t) => t.id === activeId);
@@ -92,11 +125,12 @@ export default function App() {
         activeWorkspace: activeRoot || null,
         terminals: terminals.map((t) => t.cwd),
         activeTerminal: activeIdx < 0 ? 0 : activeIdx,
+        ...settings,
       };
       invoke("save_config", { config: data }).catch((err) => showToast(`Lỗi lưu config: ${err}`));
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [workspaces, activeRoot, terminals, activeId, showToast]);
+  }, [workspaces, activeRoot, terminals, activeId, settings, showToast]);
 
   const newTerminal = useCallback(
     (cwd?: string) => {
@@ -181,6 +215,7 @@ export default function App() {
           </button>
         </div>
 
+        <button onClick={() => setSettingsOpen(true)}>Cài đặt</button>
         <button onClick={copyRoot} disabled={!activeRoot}>
           Copy path
         </button>
@@ -242,7 +277,13 @@ export default function App() {
             </div>
             <div className="term-panes">
               {terminals.map((t) => (
-                <TerminalPane key={t.id} id={t.id} cwd={t.cwd} active={t.id === activeId} />
+                <TerminalPane
+                  key={t.id}
+                  id={t.id}
+                  cwd={t.cwd}
+                  active={t.id === activeId}
+                  settings={settings}
+                />
               ))}
               {terminals.length === 0 && (
                 <div className="term-placeholder">
@@ -255,6 +296,14 @@ export default function App() {
           </section>
         </main>
       </div>
+
+      {settingsOpen && (
+        <SettingsDialog
+          settings={settings}
+          onChange={setSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {toast && <div className="toast">{toast}</div>}
     </div>

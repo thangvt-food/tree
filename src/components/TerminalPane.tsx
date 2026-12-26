@@ -5,11 +5,17 @@ import "@xterm/xterm/css/xterm.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
+import {
+  DEFAULT_TERMINAL_FONT,
+  terminalTheme,
+  type Settings,
+} from "../settings";
 
 interface Props {
   id: number;
   cwd: string;
   active: boolean;
+  settings: Settings;
 }
 
 interface OutputPayload {
@@ -21,7 +27,7 @@ interface ExitPayload {
   id: number;
 }
 
-export default function TerminalPane({ id, cwd, active }: Props) {
+export default function TerminalPane({ id, cwd, active, settings }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const termRef = useRef<Terminal | null>(null);
@@ -35,16 +41,11 @@ export default function TerminalPane({ id, cwd, active }: Props) {
     const unlistens: UnlistenFn[] = [];
 
     const term = new Terminal({
-      fontSize: 13,
-      fontFamily: "JetBrains Mono, Fira Code, DejaVu Sans Mono, monospace",
+      fontSize: settings.terminalFontSize,
+      fontFamily: settings.terminalFontFamily || DEFAULT_TERMINAL_FONT,
       cursorBlink: true,
       scrollback: 10000,
-      theme: {
-        background: "#0b0d12",
-        foreground: "#e5e7eb",
-        cursor: "#93c5fd",
-        selectionBackground: "#334155",
-      },
+      theme: terminalTheme(settings),
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -126,6 +127,19 @@ export default function TerminalPane({ id, cwd, active }: Props) {
       invoke("kill_terminal", { id }).catch(() => {});
     };
   }, [id, cwd]);
+
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.fontFamily = settings.terminalFontFamily || DEFAULT_TERMINAL_FONT;
+    term.options.fontSize = settings.terminalFontSize;
+    term.options.theme = terminalTheme(settings);
+    try {
+      fitRef.current?.fit();
+    } catch {
+      /* ignore */
+    }
+  }, [settings]);
 
   useEffect(() => {
     if (!active) return;

@@ -38,13 +38,36 @@ struct EntryInfo {
     is_symlink: bool,
 }
 
-#[derive(Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Config {
     workspaces: Vec<String>,
     active_workspace: Option<String>,
     terminals: Vec<String>,
     active_terminal: usize,
+    theme: String,
+    accent: String,
+    ui_font_family: String,
+    ui_font_size: f64,
+    terminal_font_family: String,
+    terminal_font_size: f64,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            workspaces: Vec::new(),
+            active_workspace: None,
+            terminals: Vec::new(),
+            active_terminal: 0,
+            theme: "dark".into(),
+            accent: "#2563eb".into(),
+            ui_font_family: String::new(),
+            ui_font_size: 13.0,
+            terminal_font_family: "JetBrains Mono, Fira Code, DejaVu Sans Mono, monospace".into(),
+            terminal_font_size: 13.0,
+        }
+    }
 }
 
 fn config_file() -> Result<PathBuf, String> {

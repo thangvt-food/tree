@@ -6,6 +6,7 @@ Công cụ workspace nhẹ: cây thư mục + terminal tích hợp + preview fil
 
 - Nhiều workspace (nhiều thư mục) cùng lúc: thanh tab trên topbar, nút `+` để chọn thư mục, `×` để đóng.
 - Config được lưu tại `~/.config/tree/config.json` (hoặc `$XDG_CONFIG_HOME/tree/config.json`): danh sách workspace, workspace đang active, danh sách terminal (cwd) và terminal active; mở lại app sẽ khôi phục đúng các tab terminal.
+- Giao diện: nút **Cài đặt** trên topbar (hoặc sửa tay `config.json` rồi quay lại cửa sổ app để tự áp dụng) gồm `theme` (`dark`/`light`), `accent`, `uiFontFamily`, `uiFontSize`, `terminalFontFamily`, `terminalFontSize`. Thay đổi workspace/terminal trong file chỉ áp dụng khi mở lại app.
 - Cây thư mục: mở rộng/thu gọn, click file để preview.
 - Chuột phải trên file/thư mục: **Copy path**, **Đổi tên**, **Tạo file mới** (thư mục), **Mở terminal tại đây** / **Preview**; nút **+ File** ở đầu cây để tạo file nhanh trong thư mục gốc.
 - Preview ảnh (png, jpg, gif, webp, svg, bmp, ico, avif) và file text (tối đa 256KB).
