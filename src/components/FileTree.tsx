@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import FileTypeIcon from "./FileTypeIcon";
 
 export interface EntryInfo {
   name: string;
@@ -51,19 +52,6 @@ function FolderIcon({ open }: { open: boolean }) {
   );
 }
 
-function FileIcon() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M4 1.5h5l3 3v10H4zM9 2.2V5h2.8"
-        stroke="currentColor"
-        strokeWidth="0.6"
-      />
-    </svg>
-  );
-}
-
 function Node({
   entry,
   depth,
@@ -89,7 +77,7 @@ function Node({
       >
         <span className="node-caret">{isDir ? (open ? "▾" : "▸") : ""}</span>
         <span className={"node-icon " + (isDir ? "dir" : "file")}>
-          {isDir ? <FolderIcon open={open} /> : <FileIcon />}
+          {isDir ? <FolderIcon open={open} /> : <FileTypeIcon name={entry.name} />}
         </span>
         <span className="node-name">{entry.name}</span>
       </div>

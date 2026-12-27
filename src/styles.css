@@ -394,9 +394,26 @@ button.primary:hover {
   background: var(--amber);
 }
 
+.main-tab.dragging {
+  opacity: 0.6;
+  cursor: grabbing;
+}
+
 .main-tab-name {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.main-tab-input {
+  width: 130px;
+  background: var(--input-bg);
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: inherit;
+  padding: 1px 5px;
+  outline: none;
+  font-family: inherit;
 }
 
 .main-tab-close {

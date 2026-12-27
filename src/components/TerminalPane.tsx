@@ -16,6 +16,7 @@ interface Props {
   cwd: string;
   active: boolean;
   settings: Settings;
+  onTitleChange: (id: number, title: string) => void;
 }
 
 interface OutputPayload {
@@ -27,12 +28,14 @@ interface ExitPayload {
   id: number;
 }
 
-function TerminalPane({ id, cwd, active, settings }: Props) {
+function TerminalPane({ id, cwd, active, settings, onTitleChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const onTitleRef = useRef(onTitleChange);
+  onTitleRef.current = onTitleChange;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -63,6 +66,9 @@ function TerminalPane({ id, cwd, active, settings }: Props) {
     });
     term.onResize(({ cols, rows }) => {
       invoke("resize_terminal", { id, cols, rows }).catch(() => {});
+    });
+    term.onTitleChange((title) => {
+      onTitleRef.current(id, title);
     });
 
     term.attachCustomKeyEventHandler((e) => {

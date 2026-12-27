@@ -16,6 +16,8 @@ import {
 export interface TerminalInfo {
   id: number;
   cwd: string;
+  name: string;
+  custom: boolean;
 }
 
 interface Workspace {
@@ -23,10 +25,26 @@ interface Workspace {
   name: string;
 }
 
+interface FileTab {
+  key: string;
+  kind: "file";
+  path: string;
+}
+
+interface TermTab {
+  key: string;
+  kind: "terminal";
+  term: TerminalInfo;
+}
+
+type MainTab = FileTab | TermTab;
+
 interface ConfigData {
   workspaces: string[];
   activeWorkspace: string | null;
   terminals: string[];
+  terminalNames?: string[];
+  terminalCustom?: boolean[];
   activeTerminal: number;
   theme?: string;
   accent?: string;
@@ -36,8 +54,6 @@ interface ConfigData {
   terminalFontSize?: number;
   sidebarWidth?: number;
 }
-
-type ActiveTab = { kind: "file"; path: string } | { kind: "terminal"; id: number } | null;
 
 const SIDEBAR_MIN = 160;
 const SIDEBAR_MAX = 800;
@@ -53,12 +69,27 @@ function baseName(p: string): string {
   return parts[parts.length - 1] || p;
 }
 
+function fileTab(path: string): FileTab {
+  return { key: `file:${path}`, kind: "file", path };
+}
+
+function termTab(term: TerminalInfo): TermTab {
+  return { key: `term:${term.id}`, kind: "terminal", term };
+}
+
+function autoTermName(cwd: string, id: number): string {
+  const b = baseName(cwd);
+  return b && b !== "/" ? b : `Terminal ${id}`;
+}
+
 export default function App() {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [activeRoot, setActiveRoot] = useState("");
-  const [fileTabs, setFileTabs] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<ActiveTab>(null);
-  const [terminals, setTerminals] = useState<TerminalInfo[]>([]);
+  const [tabs, setTabs] = useState<MainTab[]>([]);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [treeVersion, setTreeVersion] = useState(0);
   const [sidebarWidth, setSidebarWidth] = useState(300);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -85,13 +116,22 @@ export default function App() {
 
         const savedTerminals = (cfg.terminals ?? []).filter((c) => typeof c === "string");
         const cwds = savedTerminals.length > 0 ? savedTerminals : [active.path];
-        const termList: TerminalInfo[] = cwds.map((cwd, i) => ({ id: i + 1, cwd }));
+        const termList: TerminalInfo[] = cwds.map((cwd, i) => {
+          const id = i + 1;
+          const savedName = cfg.terminalNames?.[i];
+          const custom = !!cfg.terminalCustom?.[i];
+          const name =
+            typeof savedName === "string" && savedName.trim()
+              ? savedName.trim()
+              : autoTermName(cwd, id);
+          return { id, cwd, name, custom };
+        });
         const idx = Math.max(0, Math.min(cfg.activeTerminal ?? 0, termList.length - 1));
 
         setWorkspaces(list);
         setActiveRoot(active.path);
-        setTerminals(termList);
-        setActiveTab({ kind: "terminal", id: termList[idx].id });
+        setTabs(termList.map(termTab));
+        setActiveKey(`term:${termList[idx].id}`);
         setSidebarWidth(clampSidebar(cfg.sidebarWidth));
         setSettings(normalizeSettings(cfg));
         nextId.current = termList.length + 1;
@@ -102,10 +142,16 @@ export default function App() {
         invoke<string>("home_dir")
           .then((home) => {
             const list: Workspace[] = [{ path: home, name: baseName(home) }];
+            const term: TerminalInfo = {
+              id: 1,
+              cwd: home,
+              name: autoTermName(home, 1),
+              custom: false,
+            };
             setWorkspaces(list);
             setActiveRoot(home);
-            setTerminals([{ id: 1, cwd: home }]);
-            setActiveTab({ kind: "terminal", id: 1 });
+            setTabs([termTab(term)]);
+            setActiveKey("term:1");
             nextId.current = 2;
             loadedRef.current = true;
           })
@@ -133,15 +179,18 @@ export default function App() {
   useEffect(() => {
     if (!loadedRef.current) return;
     const timer = window.setTimeout(() => {
+      const termTabs = tabs.filter((t): t is TermTab => t.kind === "terminal");
       let activeTerminal = 0;
-      if (activeTab?.kind === "terminal") {
-        const i = terminals.findIndex((t) => t.id === activeTab.id);
+      if (activeKey?.startsWith("term:")) {
+        const i = termTabs.findIndex((t) => t.key === activeKey);
         if (i >= 0) activeTerminal = i;
       }
       const data: ConfigData = {
         workspaces: workspaces.map((w) => w.path),
         activeWorkspace: activeRoot || null,
-        terminals: terminals.map((t) => t.cwd),
+        terminals: termTabs.map((t) => t.term.cwd),
+        terminalNames: termTabs.map((t) => t.term.name),
+        terminalCustom: termTabs.map((t) => t.term.custom),
         activeTerminal,
         sidebarWidth,
         ...settings,
@@ -149,47 +198,122 @@ export default function App() {
       invoke("save_config", { config: data }).catch((err) => showToast(`Lỗi lưu config: ${err}`));
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [workspaces, activeRoot, terminals, activeTab, sidebarWidth, settings, showToast]);
+  }, [workspaces, activeRoot, tabs, activeKey, sidebarWidth, settings, showToast]);
 
   const openFile = useCallback((path: string) => {
-    setFileTabs((prev) => (prev.includes(path) ? prev : [...prev, path]));
-    setActiveTab({ kind: "file", path });
+    const key = `file:${path}`;
+    setTabs((prev) => (prev.some((t) => t.key === key) ? prev : [...prev, fileTab(path)]));
+    setActiveKey(key);
   }, []);
-
-  const closeFile = (path: string) => {
-    const idx = fileTabs.indexOf(path);
-    const rest = fileTabs.filter((p) => p !== path);
-    setFileTabs(rest);
-    if (activeTab?.kind === "file" && activeTab.path === path) {
-      const nextFile = rest[Math.min(idx, rest.length - 1)] ?? rest[rest.length - 1];
-      if (nextFile) setActiveTab({ kind: "file", path: nextFile });
-      else if (terminals.length > 0) {
-        setActiveTab({ kind: "terminal", id: terminals[terminals.length - 1].id });
-      } else {
-        setActiveTab(null);
-      }
-    }
-  };
 
   const newTerminal = useCallback(
     (cwd?: string) => {
       const id = nextId.current++;
-      setTerminals((prev) => [...prev, { id, cwd: cwd ?? activeRoot }]);
-      setActiveTab({ kind: "terminal", id });
+      const dir = cwd ?? activeRoot;
+      const term: TerminalInfo = {
+        id,
+        cwd: dir,
+        name: autoTermName(dir, id),
+        custom: false,
+      };
+      setTabs((prev) => [...prev, termTab(term)]);
+      setActiveKey(`term:${id}`);
     },
     [activeRoot],
   );
 
-  const closeTerminal = (id: number) => {
-    const idx = terminals.findIndex((t) => t.id === id);
-    const rest = terminals.filter((t) => t.id !== id);
-    setTerminals(rest);
-    if (activeTab?.kind === "terminal" && activeTab.id === id) {
+  const closeTab = (key: string) => {
+    const idx = tabs.findIndex((t) => t.key === key);
+    const rest = tabs.filter((t) => t.key !== key);
+    setTabs(rest);
+    if (renamingKey === key) setRenamingKey(null);
+    if (activeKey === key) {
       const next = rest[Math.min(idx, rest.length - 1)] ?? rest[rest.length - 1];
-      if (next) setActiveTab({ kind: "terminal", id: next.id });
-      else if (fileTabs.length > 0) setActiveTab({ kind: "file", path: fileTabs[fileTabs.length - 1] });
-      else setActiveTab(null);
+      setActiveKey(next ? next.key : null);
     }
+  };
+
+  const updateTerminalTitle = useCallback((id: number, rawTitle: string) => {
+    const clean = rawTitle.replace(/\s+/g, " ").trim().slice(0, 48);
+    if (!clean) return;
+    setTabs((prev) => {
+      let changed = false;
+      const next = prev.map((t) => {
+        if (t.kind !== "terminal" || t.term.id !== id || t.term.custom) return t;
+        const fallback = autoTermName(t.term.cwd, t.term.id);
+        const name = clean || fallback;
+        if (t.term.name === name) return t;
+        changed = true;
+        return { ...t, term: { ...t.term, name } };
+      });
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const startRename = (tab: TermTab) => {
+    setRenamingKey(tab.key);
+    setRenameText(tab.term.name);
+  };
+
+  const commitRename = () => {
+    if (!renamingKey) return;
+    const key = renamingKey;
+    const value = renameText.trim();
+    setRenamingKey(null);
+    setTabs((prev) =>
+      prev.map((t) => {
+        if (t.key !== key || t.kind !== "terminal") return t;
+        if (!value) {
+          return {
+            ...t,
+            term: { ...t.term, custom: false, name: autoTermName(t.term.cwd, t.term.id) },
+          };
+        }
+        return { ...t, term: { ...t.term, custom: true, name: value.slice(0, 60) } };
+      }),
+    );
+  };
+
+  const startTabDrag = (e: ReactMouseEvent, key: string) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest(".main-tab-close") || target.closest(".main-tab-input")) return;
+    let dragging = false;
+    const startX = e.clientX;
+    const onMove = (ev: MouseEvent) => {
+      if (!dragging) {
+        if (Math.abs(ev.clientX - startX) < 5) return;
+        dragging = true;
+        setDraggingKey(key);
+      }
+      const under = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      const tabEl = under?.closest(".main-tab") as HTMLElement | null;
+      const targetKey = tabEl?.dataset.tabKey;
+      if (!targetKey || targetKey === key) return;
+      const rect = tabEl!.getBoundingClientRect();
+      const after = ev.clientX > rect.left + rect.width / 2;
+      setTabs((prev) => {
+        const from = prev.findIndex((t) => t.key === key);
+        if (from < 0) return prev;
+        const next = [...prev];
+        const [item] = next.splice(from, 1);
+        let insertAt = next.findIndex((t) => t.key === targetKey);
+        if (insertAt < 0) return prev;
+        if (after) insertAt += 1;
+        next.splice(insertAt, 0, item);
+        return next;
+      });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      if (dragging) {
+        setDraggingKey(null);
+        setActiveKey(key);
+      }
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
   };
 
   const addWorkspace = async () => {
@@ -246,7 +370,8 @@ export default function App() {
     window.addEventListener("mouseup", onUp);
   };
 
-  const hasTabs = fileTabs.length > 0 || terminals.length > 0;
+  const activeTab = tabs.find((t) => t.key === activeKey) ?? null;
+  const termTabs = tabs.filter((t): t is TermTab => t.kind === "terminal");
 
   return (
     <div className="app">
@@ -320,52 +445,64 @@ export default function App() {
 
         <main className="main">
           <div className="main-tabs">
-            {fileTabs.map((path) => (
-              <div
-                key={"f:" + path}
-                className={
-                  "main-tab" + (activeTab?.kind === "file" && activeTab.path === path ? " active" : "")
-                }
-                title={path}
-                onClick={() => setActiveTab({ kind: "file", path })}
-              >
-                <span className="main-tab-icon file" />
-                <span className="main-tab-name">{baseName(path)}</span>
-                <button
-                  className="main-tab-close"
-                  title="Đóng file"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeFile(path);
+            {tabs.map((tab) => {
+              const isActive = tab.key === activeKey;
+              const label = tab.kind === "file" ? baseName(tab.path) : tab.term.name;
+              const title =
+                tab.kind === "file"
+                  ? tab.path
+                  : `${tab.term.cwd} — kéo để đổi thứ tự, double-click để đổi tên`;
+              return (
+                <div
+                  key={tab.key}
+                  data-tab-key={tab.key}
+                  className={
+                    "main-tab" +
+                    (isActive ? " active" : "") +
+                    (draggingKey === tab.key ? " dragging" : "")
+                  }
+                  title={title}
+                  onClick={() => setActiveKey(tab.key)}
+                  onMouseDown={(e) => startTabDrag(e, tab.key)}
+                  onDoubleClick={() => {
+                    if (tab.kind === "terminal") startRename(tab);
                   }}
                 >
-                  ×
-                </button>
-              </div>
-            ))}
-            {terminals.map((t) => (
-              <div
-                key={"t:" + t.id}
-                className={
-                  "main-tab" + (activeTab?.kind === "terminal" && activeTab.id === t.id ? " active" : "")
-                }
-                onClick={() => setActiveTab({ kind: "terminal", id: t.id })}
-              >
-                <span className="main-tab-icon term" />
-                <span className="main-tab-name">Terminal {t.id}</span>
-                <button
-                  className="main-tab-close"
-                  title="Đóng terminal"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeTerminal(t.id);
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
-            {!hasTabs && <span className="main-tab-empty">Chưa có tab nào</span>}
+                  <span className={"main-tab-icon " + (tab.kind === "file" ? "file" : "term")} />
+                  {renamingKey === tab.key && tab.kind === "terminal" ? (
+                    <input
+                      className="main-tab-input"
+                      value={renameText}
+                      autoFocus
+                      onChange={(e) => setRenameText(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onBlur={commitRename}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.currentTarget.blur();
+                        } else if (e.key === "Escape") {
+                          setRenamingKey(null);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <span className="main-tab-name">{label}</span>
+                  )}
+                  <button
+                    className="main-tab-close"
+                    title="Đóng tab"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTab(tab.key);
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
+              );
+            })}
+            {tabs.length === 0 && <span className="main-tab-empty">Chưa có tab nào</span>}
           </div>
 
           <div className="main-content">
@@ -374,13 +511,14 @@ export default function App() {
                 <PreviewPane path={activeTab.path} onToast={showToast} />
               </div>
             )}
-            {terminals.map((t) => (
+            {termTabs.map((t) => (
               <TerminalPane
-                key={t.id}
-                id={t.id}
-                cwd={t.cwd}
-                active={activeTab?.kind === "terminal" && activeTab.id === t.id}
+                key={t.term.id}
+                id={t.term.id}
+                cwd={t.term.cwd}
+                active={activeTab?.kind === "terminal" && activeTab.term.id === t.term.id}
                 settings={settings}
+                onTitleChange={updateTerminalTitle}
               />
             ))}
             {!activeTab && (
