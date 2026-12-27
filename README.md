@@ -5,7 +5,7 @@ Công cụ workspace nhẹ: cây thư mục + terminal tích hợp + preview fil
 ## Tính năng (MVP)
 
 - Nhiều workspace (nhiều thư mục) cùng lúc: thanh tab trên topbar, nút `+` để chọn thư mục, `×` để đóng.
-- Config được lưu tại `~/.config/tree/config.json` (hoặc `$XDG_CONFIG_HOME/tree/config.json`): danh sách workspace, workspace đang active, danh sách terminal (cwd) và terminal active; mở lại app sẽ khôi phục đúng các tab terminal.
+- Config được lưu tại `~/.config/tree/config.json` (hoặc `$XDG_CONFIG_HOME/tree/config.json`): danh sách workspace, workspace đang active, danh sách terminal (cwd, tên, workspace gắn với terminal) và terminal active; mở lại app sẽ khôi phục đúng các tab terminal. Terminal gắn với workspace lúc tạo; khi mở lại app, nếu workspace đó không còn trong danh sách thì terminal tự mở tại workspace đang active. Terminal mới luôn mở tại thư mục gốc của workspace active.
 - Giao diện: nút **Cài đặt** trên topbar (hoặc sửa tay `config.json` rồi quay lại cửa sổ app để tự áp dụng) gồm `theme` (`dark`/`light`), `accent`, `uiFontFamily`, `uiFontSize`, `terminalFontFamily`, `terminalFontSize`. Thay đổi workspace/terminal trong file chỉ áp dụng khi mở lại app.
 - Vùng làm việc chung: mở nhiều file và nhiều terminal dưới dạng tab trong cùng một khung (click để chuyển, `×` để đóng); tab đang mở chiếm toàn bộ không gian.
 - Tab: kéo thả để đổi thứ tự; terminal có tên tự cập nhật theo title shell/cwd, double-click vào tab terminal để đổi tên thủ công (để trống rồi Enter để trả về tên tự động); tên được lưu trong config.

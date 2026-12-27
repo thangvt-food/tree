@@ -16,6 +16,7 @@ import {
 export interface TerminalInfo {
   id: number;
   cwd: string;
+  workspace: string;
   name: string;
   custom: boolean;
 }
@@ -45,6 +46,7 @@ interface ConfigData {
   terminals: string[];
   terminalNames?: string[];
   terminalCustom?: boolean[];
+  terminalWorkspaces?: string[];
   activeTerminal: number;
   theme?: string;
   accent?: string;
@@ -116,15 +118,27 @@ export default function App() {
 
         const savedTerminals = (cfg.terminals ?? []).filter((c) => typeof c === "string");
         const cwds = savedTerminals.length > 0 ? savedTerminals : [active.path];
-        const termList: TerminalInfo[] = cwds.map((cwd, i) => {
+        const workspacePaths = paths;
+        const termList: TerminalInfo[] = cwds.map((savedCwd, i) => {
           const id = i + 1;
           const savedName = cfg.terminalNames?.[i];
           const custom = !!cfg.terminalCustom?.[i];
-          const name =
-            typeof savedName === "string" && savedName.trim()
-              ? savedName.trim()
-              : autoTermName(cwd, id);
-          return { id, cwd, name, custom };
+          const savedWs = cfg.terminalWorkspaces?.[i] ?? "";
+          const wsValid = savedWs.length > 0 && workspacePaths.includes(savedWs);
+          const workspace = wsValid ? savedWs : active.path;
+          const cwd = wsValid ? savedCwd : active.path;
+          let name: string;
+          if (custom && typeof savedName === "string" && savedName.trim()) {
+            name = savedName.trim();
+          } else if (!wsValid) {
+            name = autoTermName(cwd, id);
+          } else {
+            name =
+              typeof savedName === "string" && savedName.trim()
+                ? savedName.trim()
+                : autoTermName(cwd, id);
+          }
+          return { id, cwd, workspace, name, custom };
         });
         const idx = Math.max(0, Math.min(cfg.activeTerminal ?? 0, termList.length - 1));
 
@@ -145,6 +159,7 @@ export default function App() {
             const term: TerminalInfo = {
               id: 1,
               cwd: home,
+              workspace: home,
               name: autoTermName(home, 1),
               custom: false,
             };
@@ -191,6 +206,7 @@ export default function App() {
         terminals: termTabs.map((t) => t.term.cwd),
         terminalNames: termTabs.map((t) => t.term.name),
         terminalCustom: termTabs.map((t) => t.term.custom),
+        terminalWorkspaces: termTabs.map((t) => t.term.workspace),
         activeTerminal,
         sidebarWidth,
         ...settings,
@@ -207,12 +223,14 @@ export default function App() {
   }, []);
 
   const newTerminal = useCallback(
-    (cwd?: string) => {
+    (cwd?: string, workspace?: string) => {
       const id = nextId.current++;
       const dir = cwd ?? activeRoot;
+      const ws = workspace ?? activeRoot;
       const term: TerminalInfo = {
         id,
         cwd: dir,
+        workspace: ws,
         name: autoTermName(dir, id),
         custom: false,
       };
@@ -424,7 +442,7 @@ export default function App() {
               root={activeRoot}
               version={treeVersion}
               onOpenFile={openFile}
-              onOpenTerminal={(dir) => newTerminal(dir)}
+              onOpenTerminal={(dir) => newTerminal(dir, activeRoot)}
               onRefresh={() => setTreeVersion((v) => v + 1)}
               onToast={showToast}
             />
